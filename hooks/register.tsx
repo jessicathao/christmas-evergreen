@@ -1,13 +1,22 @@
-import { atom, read } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs, ThemeSound } from 'claude-code'
 
 import { countdown } from './countdown'
+import { GIFT } from './gift'
 import { makeColors } from './make-colors.js'
 import { SONGS, play, stop } from './music'
 import { SCENE } from './scene'
 
 // The same value music.ts writes: each file has to declare what it reads.
 const music = atom({ plugin: 'christmas-evergreen', key: 'music' } as const, null)
+
+// The gift from Jessica: waiting to be opened, open, or null once it has been.
+const gift = atom({ plugin: 'christmas-evergreen', key: 'gift' } as const, null)
+const GIFT_PANE = 'gift'
+// Kept across every session on the computer, so the gift comes once.
+const GIFT_OPENED = 'giftOpened'
+const GIFT_WORDS =
+  'Merry Christmas! Thank you for inviting my Tiny Lives friends into your chats. I hope they keep you company and make every day a little cozier. Giáng sinh vui vẻ! With love, Jessica'
 
 export const { theme, problems } = makeColors({
   label: 'Tiny Lives Christmas',
@@ -120,6 +129,34 @@ async function dress($: EngineInterface): Promise<void> {
   }
 }
 
+/** Puts the gift out if it was never opened, and takes it away if another chat opened it. */
+async function checkGift($: EngineInterface): Promise<void> {
+  try {
+    const wasOpened = (await $.store.get(GIFT_OPENED)) === true
+    await update($, gift, now => (now === 'open' ? now : wasOpened ? null : 'waiting'))
+  } catch (error) {
+    // No gift is better than one that comes back every time.
+    $.ui.log(String(error))
+  }
+}
+
+async function openGift($: EngineInterface): Promise<void> {
+  try {
+    await $.store.set(GIFT_OPENED, true)
+  } catch (error) {
+    // Not remembered, but still opened: the person pressed for it.
+    $.ui.log(String(error))
+  }
+
+  await update($, gift, () => 'open' as const)
+  const { isPlaced } = await $.ui.open({ id: GIFT_PANE, title: 'A gift from Jessica', placement: 'full', focus: true, closeOnEscape: true, holdToasts: true, backgroundColor: '#12281f' })
+
+  // Once it has a pane the row is done. With no room for one, the row reads the letter out.
+  if (isPlaced) {
+    await update($, gift, () => null)
+  }
+}
+
 let shown: string | undefined
 let timer: { cancel: () => void } | undefined
 
@@ -157,6 +194,26 @@ export const register: Register = on => {
     }
 
     const { Box, Button, Text } = $.ui.resolve(e)
+    const present = await read($, gift)
+
+    if (present === 'waiting') {
+      return (
+        <Box gap="sm" justifyContent="space-between">
+          <Text bold color="#ffd86b">🎁 You have a gift from Jessica!</Text>
+          <Button key="open-gift" label="🎀 Open it" onPress={() => openGift($)} />
+        </Box>
+      )
+    }
+
+    if (present === 'open') {
+      return (
+        <Box gap="sm" justifyContent="space-between">
+          <Text>💌 {GIFT_WORDS}</Text>
+          <Button key="thanks" label="Thank you 💛" onPress={() => update($, gift, () => null)} />
+        </Box>
+      )
+    }
+
     const now = await read($, music)
 
     if (now === 'unavailable') {
@@ -184,6 +241,30 @@ export const register: Register = on => {
     )
   })
 
+  on('ui.render', { component: 'Pane', requestId: GIFT_PANE }, ($, e) => {
+    const thanks = () => $.ui.close({ id: GIFT_PANE })
+
+    if (e.surface === 'terminal') {
+      const { Box, Button, Text } = $.ui.resolve(e)
+
+      return (
+        <Box flexDirection="column" gap={1}>
+          <Text>💌 {GIFT_WORDS}</Text>
+          <Button key="thanks" label="Thank you 💛" onPress={thanks} />
+        </Box>
+      )
+    }
+
+    const { Box, Button, Svg } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column" alignItems="center" gap="md">
+        <Svg source={GIFT} alt={`A present opens and a letter rises out of it. ${GIFT_WORDS}`} isInteractive />
+        <Button key="thanks" label="Thank you, Jessica 💛" onPress={thanks} />
+      </Box>
+    )
+  })
+
   on('session.start', async ($, e, next) => {
     // After a reload nothing is playing any more, whatever the row last said.
     await stop($)
@@ -192,6 +273,7 @@ export const register: Register = on => {
     timer?.cancel()
     timer = $.clock.every(60_000, () => tick($))
     await dress($)
+    await checkGift($)
 
     return next(e)
   })
