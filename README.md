@@ -1,0 +1,20 @@
+# 🎄 Christmas Evergreen
+
+A Christmas theme for Claude, set at the house from [Tiny Lives](https://github.com/jessicathao/tiny-lives).
+
+- **The cast:** Olive, Juniper, Miso, Pip, Squeak, Dot, Bramble and Biscuit on red velvet curtains, Nora and Leo by the tree, and Santa with his sack
+- **The look:** deep evergreen, warm ivory text, gold and cranberry, star lanterns, string lights and falling snow
+- **A countdown** to Christmas Day in the status line
+- **Five piano carols**, with play, next and stop buttons above the message box (Mac only)
+
+## Install
+
+In the terminal, at the prompt:
+
+```
+/plugin install christmas-evergreen --marketplace jessicathao/christmas-evergreen
+```
+
+Type `y` to add the marketplace, then press Enter to choose where to install it.
+
+The scene looks best in a wide window with the sidebar open.

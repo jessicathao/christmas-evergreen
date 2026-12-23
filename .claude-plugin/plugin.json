@@ -1,0 +1,6 @@
+{
+  "name": "christmas-evergreen",
+  "version": "0.3.0",
+  "description": "Christmas at the Tiny Lives house: the game's own characters in Santa hats, star lanterns, piano carols and a countdown to Christmas Day.",
+  "types": "./types/index.d.ts"
+}
