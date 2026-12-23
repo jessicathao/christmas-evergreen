@@ -95,7 +95,7 @@ test('the music row plays, goes on to the next carol, skips and stops', async ($
     await ui.press({ key: 'stop' })
     await clock.advance(60_000)
     expect(await ui.find({ key: 'play' })).toBeDefined()
-    expect(played.map(asset => asset.replace(/^.*sounds./, ''))).toEqual(['jingle-bells.wav', 'we-wish-you.wav', 'deck-the-halls.wav'])
+    expect(played.map(asset => asset.replace(/^.*sounds./, ''))).toEqual(['jingle-bells.mp3', 'we-wish-you.mp3', 'deck-the-halls.mp3'])
     await ui.unmount()
   }
 })
@@ -114,6 +114,35 @@ test('a computer with no player says so and does not spin', async ($, on) => {
   await ui.press({ key: 'play' })
   await clock.settle()
   expect(await ui.find({ type: 'Text', text: /nothing that can play/ })).toBeDefined()
-  expect(plays).toBe(1)
+  // The full carol, then its short verse, and no more.
+  expect(plays).toBe(2)
+  await ui.unmount()
+})
+
+test('an app that takes only short clips gets the short verses', async ($, on) => {
+  const clock = mock.clock(on)
+  const played: string[] = []
+
+  on('audio.play', async (_, e) => {
+    const asset = 'asset' in e.clip ? String(e.clip.asset) : '?'
+    played.push(asset.replace(/^.*sounds./, ''))
+
+    if (asset.endsWith('.mp3')) {
+      throw new Error('PCM WAV only')
+    }
+
+    await clock.sleep(20_000)
+
+    return { value: undefined }
+  })
+
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.press({ key: 'play' })
+  await clock.settle()
+  await clock.advance(20_000)
+  expect(await ui.find({ type: 'Text', text: /We Wish You/ })).toBeDefined()
+  await ui.press({ key: 'stop' })
+  await clock.settle()
+  expect(played).toEqual(['jingle-bells.mp3', 'jingle-bells.wav', 'we-wish-you.wav'])
   await ui.unmount()
 })
