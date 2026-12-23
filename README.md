@@ -13,10 +13,6 @@ A Christmas theme for Claude, set at the house from [Tiny Lives](https://github.
 
 https://github.com/user-attachments/assets/15bb82e6-78c3-4b6b-81a3-5bb1e06fbde0
 
-![A plain chat turns into the Christmas theme, messages arrive as wrapping paper, and someone presses Play music](images/christmas-theme-demo.gif)
-
-🎹 **[Download the 52-second video with music](https://github.com/jessicathao/christmas-evergreen/raw/main/images/christmas-theme-demo.mp4)**
-
 ## Install
 
 In the terminal, at the prompt:
