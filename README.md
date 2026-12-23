@@ -2,6 +2,8 @@
 
 A Christmas theme for Claude, set at the house from [Tiny Lives](https://github.com/jessicathao/tiny-lives).
 
+![The theme: Tiny Lives characters in Santa hats on red velvet curtains, with a Christmas tree on the left and Santa on the right](images/christmas-theme.png)
+
 - **The cast:** Olive, Juniper, Miso, Pip, Squeak, Dot, Bramble and Biscuit on red velvet curtains, Nora and Leo by the tree, and Santa with his sack
 - **The look:** deep evergreen, warm ivory text, gold and cranberry, star lanterns, string lights and falling snow
 - **A countdown** to Christmas Day in the status line
