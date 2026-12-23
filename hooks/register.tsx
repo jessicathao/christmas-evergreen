@@ -13,7 +13,7 @@ const music = atom({ plugin: 'christmas-evergreen', key: 'music' } as const, nul
 // The gift from Jessica: waiting to be opened, open, or null once it has been.
 const gift = atom({ plugin: 'christmas-evergreen', key: 'gift' } as const, null)
 const GIFT_PANE = 'gift'
-// Kept across every session on the computer, so the gift comes once.
+// Kept across every chat on the computer, so the gift comes once.
 const GIFT_OPENED = 'giftOpened'
 const GIFT_WORDS =
   'Merry Christmas! Thank you for inviting my Tiny Lives friends into your chats. I hope they keep you company and make every day a little cozier. Giáng sinh vui vẻ! With love, Jessica'
@@ -133,7 +133,12 @@ async function dress($: EngineInterface): Promise<void> {
 async function checkGift($: EngineInterface): Promise<void> {
   try {
     const wasOpened = (await $.store.get(GIFT_OPENED)) === true
-    await update($, gift, now => (now === 'open' ? now : wasOpened ? null : 'waiting'))
+    const now = await update($, gift, was => (was === 'open' ? was : wasOpened ? null : 'waiting'))
+
+    if (now === 'waiting') {
+      // A gift tab left from before would only be renamed, out of sight, by the next open.
+      await $.ui.close({ id: GIFT_PANE })
+    }
   } catch (error) {
     // No gift is better than one that comes back every time.
     $.ui.log(String(error))
@@ -148,20 +153,26 @@ export function giftSize(columns: number, rows: number): { width: number; height
 }
 
 async function openGift($: EngineInterface): Promise<void> {
+  // The row reads the letter out until the person is done with it: the pane may be hidden.
+  await update($, gift, () => 'open' as const)
+  await $.ui.close({ id: GIFT_PANE })
+  await $.ui.open({ id: GIFT_PANE, title: 'A gift from Jessica', placement: 'full', focus: true, closeOnEscape: true, holdToasts: true, backgroundColor: '#12281f' })
+}
+
+/** The letter has been read: the gift goes, for good. */
+async function finishGift($: EngineInterface): Promise<void> {
+  await update($, gift, () => null)
+
   try {
     await $.store.set(GIFT_OPENED, true)
   } catch (error) {
-    // Not remembered, but still opened: the person pressed for it.
     $.ui.log(String(error))
   }
+}
 
-  await update($, gift, () => 'open' as const)
-  const { isPlaced } = await $.ui.open({ id: GIFT_PANE, title: 'A gift from Jessica', placement: 'full', focus: true, closeOnEscape: true, holdToasts: true, backgroundColor: '#12281f' })
-
-  // Once it has a pane the row is done. With no room for one, the row reads the letter out.
-  if (isPlaced) {
-    await update($, gift, () => null)
-  }
+async function thankJessica($: EngineInterface): Promise<void> {
+  await finishGift($)
+  await $.ui.close({ id: GIFT_PANE })
 }
 
 let shown: string | undefined
@@ -216,7 +227,10 @@ export const register: Register = on => {
       return (
         <Box gap="sm" justifyContent="space-between">
           <Text>💌 {GIFT_WORDS}</Text>
-          <Button key="thanks" label="Thank you 💛" onPress={() => update($, gift, () => null)} />
+          <Box gap="sm">
+            <Button key="open-gift" label="🎀 Open it again" onPress={() => openGift($)} />
+            <Button key="thanks" label="Thank you 💛" onPress={() => thankJessica($)} />
+          </Box>
         </Box>
       )
     }
@@ -249,7 +263,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: GIFT_PANE }, ($, e) => {
-    const thanks = () => $.ui.close({ id: GIFT_PANE })
+    const thanks = () => thankJessica($)
 
     if (e.surface === 'terminal') {
       const { Box, Button, Text } = $.ui.resolve(e)
@@ -282,6 +296,17 @@ export const register: Register = on => {
         <Button key="thanks" label="Thank you, Jessica 💛" onPress={thanks} />
       </Box>
     )
+  })
+
+  // Closing the gift by hand is a thank-you too.
+  on('ui.close', { id: GIFT_PANE }, async ($, e, next) => {
+    const result = await next(e)
+
+    if (e.origin.kind === 'person') {
+      await finishGift($)
+    }
+
+    return result
   })
 
   on('session.start', async ($, e, next) => {
