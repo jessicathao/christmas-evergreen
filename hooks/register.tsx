@@ -140,6 +140,13 @@ async function checkGift($: EngineInterface): Promise<void> {
   }
 }
 
+/** The gift's size in CSS pixels where a pane has to be told one, estimated from its text cells. */
+export function giftSize(columns: number, rows: number): { width: number; height: number } {
+  const width = Math.round(Math.max(300, Math.min(1500, columns * 7.5 - 24, (rows * 18 - 84) * (1000 / 640))))
+
+  return { width, height: Math.round(width * 0.64) }
+}
+
 async function openGift($: EngineInterface): Promise<void> {
   try {
     await $.store.set(GIFT_OPENED, true)
@@ -256,10 +263,22 @@ export const register: Register = on => {
     }
 
     const { Box, Button, Svg } = $.ui.resolve(e)
+    const alt = `A present opens and a letter rises out of it. ${GIFT_WORDS}`
+    // `e.viewport` is the chat's own column: the pane's size is in its props.
+    const { bodyColumns, scroll } = e.props
+    const size = giftSize(bodyColumns, scroll.bodyRows)
 
     return (
-      <Box flexDirection="column" alignItems="center" gap="md">
-        <Svg source={GIFT} alt={`A present opens and a letter rises out of it. ${GIFT_WORDS}`} isInteractive />
+      <Box flexDirection="column" alignItems="center" gap="md" width="100%">
+        {e.surface === 'desktop' ? (
+          // A frame as tall as the pane less the button. The drawing is asked to be wider than
+          // any pane, which the app cuts to the frame, and stretches to the frame's height.
+          <Box width="100%" height={Math.max(12, scroll.bodyRows - 4)} alignItems="stretch" justifyContent="center">
+            <Svg source={GIFT} width={4096} alt={alt} isInteractive />
+          </Box>
+        ) : (
+          <Svg source={GIFT} width={size.width} height={size.height} alt={alt} isInteractive />
+        )}
         <Button key="thanks" label="Thank you, Jessica 💛" onPress={thanks} />
       </Box>
     )
